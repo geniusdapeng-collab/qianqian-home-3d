@@ -1,0 +1,90 @@
+.qq-plan {
+  font: 13px/1.55 system-ui, sans-serif;
+  color: #24483e;
+  container-type: inline-size;
+  text-align: left;
+  width: 100%;
+  min-width: 0;
+}
+.qq-plan *, .qq-plan *::before, .qq-plan *::after { box-sizing: border-box }
+.qq-plan [hidden] { display: none !important }
+.qq-plan .qp-actions, .qq-plan .qp-details {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.qq-plan .qp-details { justify-content: space-between; gap: 4px; margin-top: 6px }
+.qq-plan .qp-details span { flex: 1 1 175px; font-size: 12px; color: #55675e }
+.qq-plan :is(button, select, input, label) {
+  background: #fffefa;
+  font: inherit;
+  color: #224b3e;
+  padding: 6px 8px;
+  margin: 0;
+  min-width: 0;
+  max-width: 100%;
+  width: auto;
+  height: 36px;
+  border: 1px solid #cdd8d0;
+  border-radius: 9px;
+  box-shadow: none;
+}
+.qq-plan button, .qq-plan select { cursor: pointer }
+.qq-plan button:disabled, .qq-plan select:disabled { opacity: .52; cursor: default }
+.qq-plan button:is([data-q=upload], [aria-pressed=true]) { background: #194f42; color: white; border-color: transparent }
+.qq-plan button:not(:disabled):hover { border-color: #428675; box-shadow: 0 1px 3px #30504315 }
+.qq-plan button:not(:disabled):active { background: #326450; color: white }
+.qq-plan :focus-visible, .qq-plan label:focus-within { outline: 2px solid #32836c; outline-offset: 1px }
+.qq-plan [data-q=remove] { color: #9f473a }
+.qq-plan [data-q=fit] { border: 0; height: 32px; background: transparent; text-decoration: underline; font-size: 12px }
+.qq-plan [data-q=status] { font-size: 12px; overflow-wrap: anywhere; color: #466856 }
+.qq-plan [data-q=status].qp-error { color: #a33c31; font-weight: 600 }
+.qq-plan .qp-board {
+  margin: 10px 0;
+  position: relative;
+  background-color: #f3f4ef;
+  background-image: radial-gradient(#becfc288 1px, transparent 1px);
+  background-size: 14px 14px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid #dae0d9;
+}
+.qq-plan .qp-board canvas {
+  position: static;
+  width: 100%;
+  height: clamp(240px, 58cqw, 322px);
+  display: block;
+  touch-action: none;
+  user-select: none;
+}
+.qq-plan [data-q=badge] {
+  position: absolute;
+  top: 6px;
+  left: 10px;
+  pointer-events: none;
+  color: #426159;
+  font-size: 12px;
+  line-height: 20px;
+}
+.qq-plan .qp-tools {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: 1.3fr 1fr 1.1fr 1fr 1fr auto;
+}
+.qq-plan .qp-tools > * { width: 100% }
+.qq-plan .qp-tools label { display: flex; flex-direction: row; gap: 3px; align-items: center; color: #5e7268; padding: 4px 6px }
+.qq-plan .qp-tools label input { border: 0; outline: 0; padding: 0; height: 26px; width: 100%; appearance: textfield }
+.qq-plan .qp-tools label input::-webkit-inner-spin-button { appearance: none }
+@container (max-width: 551px) {
+  .qq-plan .qp-tools { grid-template-columns: 1.12fr 1fr 1fr }
+}
+@container (max-width: 402px) {
+  .qq-plan .qp-actions { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)) }
+  .qq-plan .qp-actions button { grid-column: span 2; padding-inline: 2px }
+  .qq-plan .qp-actions :is([data-q=upload], [data-q=add]) { grid-column: span 3 }
+}
+@container (max-width: 345px) {
+  .qq-plan .qp-tools { grid-template-columns: 1fr 1fr }
+  .qq-plan .qp-actions { gap: 5px }
+}

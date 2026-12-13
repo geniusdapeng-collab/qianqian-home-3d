@@ -40,7 +40,7 @@ export function furnish(group, room, profile) {
   const kit = workshop()
   const {place, point, box, oval, drum, rod, hoop, add} = kit
   const obstacles = [], hotspots = [], shadows = []
-  let tv, seat
+  let tv, seat, accentLight
   function hotspot(kind,x,y,z) {
     const q = point(x,y,z)
     hotspots.push({kind, x:q.x, y:q.y, z:q.z})
@@ -169,9 +169,32 @@ export function furnish(group, room, profile) {
       box(0,.563,-.053,.466,.238,.158,ivory,F.fabric,.075,[-.22,0,.09])
     })
   }
+  function throwBlanket(x) {
+    // Map a cloth grid over the seat lip. Let each fold open out slightly
+    // as the fabric falls, then end it in individually modelled tassels.
+    const cloth = new T.PlaneGeometry(1,1,44,32)
+    const {position,uv} = cloth.attributes
+    function drape(u,v) {
+      const a=Math.max(0, Math.min(Math.PI/2,(v-.42)*8.4))
+      const fall=Math.max(0,v-.42-Math.PI/16.8)
+      const fold=.017*Math.sin(u*27+v*1.7)+.005*Math.sin(u*73+v*1.3)
+      const ripple=fold+.014*Math.sin(u*14-v)
+      return [x+(u-.5)*(.55+.063*v)+.047*Math.sin(3*v),
+        .573-(.103+ripple)*(1-Math.cos(a))+ripple-.747*fall+.021*Math.cos(u*13)*v,
+        .09+Math.min(v,.42)*.859+(.155+ripple)*Math.sin(a)+.071*fall]
+    }
+    for(let i=0;i<position.count;i++)position.setXYZ(i,...drape(uv.getX(i),uv.getY(i)))
+    cloth.computeVertexNormals()
+    add(cloth,deep,F.knit)
+    for(let i=0;i<=39;i++) {
+      const [x,y,z]=drape(i/39,1)
+      rod([x,y,z],[x+.008*Math.sin(i),y-.071-.011*Math.sin(i*7),z+.019],.0033,ivory,F.fabric)
+    }
+  }
   function sofa(length) {
     const bays = length>2.5?3:2
     const seatW = (length-.35)/bays
+    if(length>2.68)throwBlanket(length*.169)
     foot(0,0,length-.11,.947,.76,.46)
     box(0,.135,0,length-.28,.19,.87,trim,F.wood,.026)
     box(0,.265,0,length,.216,1.04,couch,F.fabric,.087)
@@ -184,7 +207,7 @@ export function furnish(group, room, profile) {
     for (const i of [-1,1]) {
       box(i*(length/2-.109),.5,.045,.235,.396,.995,couch,F.fabric,.093)
       box(i*(length/2-.46),.744,-.012,.473,.493,.183,i>0?deep:accent,F.fabric,.088,[-.32,i*-.44,i*.19])
-      if (length>2.85) box(i*(length/2-.798),.679,.057,.43,.41,.168,i<0?ivory:accent,F.fabric,.082,[-.4,i*.26,i*-.16])
+      if (length>2.85) box(i*(length/2-.798),.679,.057,.43,.41,.168,i<0?ivory:accent,F.tapestry,.082,[-.4,i*.26,i*-.16])
     }
   }
   function sideTable(x,z) {
@@ -201,7 +224,12 @@ export function furnish(group, room, profile) {
   function table() {
     foot(0,0,1.08,.77,.57,.45)
     drum(0,.052,0,.341,.045,black)
-    drum(0,.19,0,.298,.249,trim,F.wood,.37,44)
+    drum(0,.19,0,.298,.249,trim,F.wood,.37,64)
+    for(let j=0;j<56;j++){
+      const a=2*pi*j/56
+      const c=Math.cos(a),s=Math.sin(a)
+      rod([c*.365,.069,s*.365],[c*.296,.311,s*.296],.011,wood,F.wood)
+    }
     drum(0,.346,0,.544,.055,0xe0ccaf,F.stone,.53,58)
     hoop(0,.318,0,.517,.008,gold,F.brass)
     paper(.185,.373,.079)
@@ -209,7 +237,25 @@ export function furnish(group, room, profile) {
     drum(-.185,.463,.119,.069,.101,0xede3d4,F.paint,.052)
     drum(-.185,.515,.119,.059,.004,0x653416)
     hoop(-.116,.47,.119,.031,.009,ivory,F.paint,[0,0,0])
-    green(-.13,.375,-.205,.339)
+    // Unglazed vase, stems and small flower clusters.
+    place(-.064,.374,-.218,0,1,()=>{
+      drum(0,.062,0,.088,.124,0xc99463,F.stone,.062)
+      drum(0,.157,0,.042,.068,0xc99463,F.stone,.088)
+      drum(0,.209,0,.044,.04,0xc99463,F.stone)
+      hoop(0,.228,0,.043,.004,gold,F.brass)
+      for(let i=0;i<12;i++){
+        const a=i*2.4, x=.173*Math.sin(a), z=.14*Math.cos(a)
+        const y=.509+.107*Math.cos(i*3.9)
+        rod([0,.173,0],[x,y,z],.003,0x616237)
+        oval(.68*x,.117+.52*y,.68*z,.021,.058,.007,deep,F.leaf,[.61,a,.27],true)
+        for(let j=0;j<5;j++){
+          const b=2*pi*j/5
+          oval(x+.019*Math.cos(b),y,z+.019*Math.sin(b),.021,.016,.027,
+            i%4===0?accent:ivory,F.paint,[.37,b,.24],true)
+        }
+        oval(x,y+.017,z,.012,.012,.012,gold,0,[0,0,0],true)
+      }
+    })
   }
   function media() {
     const open = [...'SEWN'].map(side=>longest(room,side)).find(g=>g && g.len>=1.18)
@@ -245,6 +291,7 @@ export function furnish(group, room, profile) {
           foot(x,z,.4,.4,.47)
           drum(x,.038,z,.24,.06,black)
           rod([x,.035,z],[x,1.756,z],.021,gold,F.brass)
+          accentLight = point(x,1.58,z)
           drum(x,1.58,z,.203,.395,ivory,F.glow,.341,48)
           hoop(x,1.386,z,.338,.009,gold,F.brass)
           hoop(x,1.78,z,.202,.009,gold,F.brass)
@@ -332,7 +379,11 @@ export function furnish(group, room, profile) {
         }
         box(0,.535,1.563,width+.068,.195,1.389,child?0xbed8d6:0xe3d8c7,F.fabric,.096)
         box(0,.635,.957,width+.077,.111,.296,white,F.fabric,.05)
-        box(0,.64,1.788,width+.078,.048,.462,child?accent:deep,F.fabric,.023)
+        box(0,.651,1.788,width+.078,.048,.462,child?accent:deep,F.tapestry,.023)
+        for (const i of [-1,1]){
+          const x=i*width*.34
+          box(x,.814,.512,.44,.417,.153,child?ivory:deep,F.tapestry,.075,[-.24,0,-i*.12])
+        }
         if(child)teddy(-.238,.54,.748)
         for(const i of [-1,1]) if(slot.len/scale>width+1.27)bedside(i*(width/2+.361))
       })
@@ -504,7 +555,7 @@ export function furnish(group, room, profile) {
     hotspot('light',0,2.71,0)
   }
   const geometry = kit.pack()
-  const lighting = makeLighting(room,shadows)
+  const lighting = makeLighting(room,shadows,accentLight)
   const mesh = new T.Mesh(geometry,lighting.material)
   mesh.name = 'Interior / '+type
   group.add(mesh)

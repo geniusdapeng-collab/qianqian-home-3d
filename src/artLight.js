@@ -21,7 +21,8 @@ function surfaceMap() {
     pixels[i + 1] = intensity(.5 + fleck * .68 + .14 * (Math.sin(x * Math.PI / 2) + Math.cos(y * Math.PI / 2)))
     const vein = Math.sin(v * 2 + u + Math.sin(3 * u + v) + .39 * warp + .18 * Math.sin(v * 20 + 9 * u))
     pixels[i + 2] = intensity(.59 + .18 * vein - .45 * Math.max(0, 1 - Math.abs(vein) * 18) + fleck * .12)
-    pixels[i + 3] = 255
+    pixels[i+3]=intensity(.51+.19*Math.sin(5*u+Math.sin(6*v))+.14*Math.cos(v*9+3*u)+
+      .078*Math.sin(u*19+13*v)+.049*Math.cos(24*v+u*32)+.042*fleck)
   }
   return texture(pixels, n, n, true)
 }
@@ -50,7 +51,7 @@ function skyline() {
   for (let x = 0; x < w; x++) {
     const u = x * Math.PI * 2 / w
     for (let layer = 0; layer < 4; layer++) {
-      const peak = 261 - 11 * layer + 10 * Math.sin(u * 15 + 4 * layer)
+      const peak = 283 - 12 * layer + 14 * Math.sin(u * 11 + 4 * layer)
         + 6 * Math.cos(u * 33 + layer) + 3 * Math.cos(u * 84 + layer) + random() * 2
       for (let y = Math.max(0, Math.floor(peak) - 60); y <= peak; y++) {
         paint(x, y, 225 - 15 * layer, 160 + 8 * random())
@@ -61,7 +62,7 @@ function skyline() {
     let x = 0
     while (x < w) {
       const b = Math.floor((3 + random() * 10) * (1 + layer * .8))
-      const top = Math.floor(225 - layer * 15 + random() * 52 + 26 * Math.pow(random(), 8))
+      const top = Math.floor(208 - layer * 19 + random() * 54 + 53 * Math.pow(random(), 7))
       const depth = 160 - layer * 38 + random() * 13
       const step = 2 + layer
       const shade = 110 + Math.floor(105 * random())
@@ -102,7 +103,24 @@ function footprintMap(room, shadows) {
 }
 
 let fabrics, skylineMap, users = 0
-export function makeLighting(room, shadows) {
+// Display-balanced RGB anchors for a warm-white interior. Interpolated per
+// room on the CPU, independent from the HVAC setpoint and outdoor daylight.
+// This is a visual preview model, not a photometric fixture calibration.
+const whites = [
+  [1800,1.62,.345,.066], [2700,1.40,.564,.202],
+  [3300,1.118,.717,.435], [4200,.899,.823,.769],
+  [5500,.69,.874,1.16], [6500,.515,.869,1.48], [7000,.471,.862,1.63]
+]
+function whitePoint(target, kelvin) {
+  const k = Number.isFinite(kelvin) ? kelvin : 3300
+  let upper = 1
+  while (upper < whites.length-1 && k > whites[upper][0]) upper++
+  const a = whites[upper-1], b = whites[upper]
+  const t = range(a[0],b[0],k)
+  target.set(a[1]+t*(b[1]-a[1]),a[2]+t*(b[2]-a[2]),a[3]+t*(b[3]-a[3]))
+}
+
+export function makeLighting(room, shadows, fixture = null) {
   const {w, d, windows} = room
   fabrics ??= surfaceMap()
   skylineMap ??= skyline()
@@ -114,7 +132,8 @@ export function makeLighting(room, shadows) {
     opening: {value: new T.Vector4(...['N','S','W','E'].map(s => +windows.includes(s)))},
     sun: {value: new T.Vector3()}, day: {value: 1}, dusk: {value: 0},
     lamp: {value: .65}, draw: {value: .9}, clock: {value: 0}, movie: {value: 0},
-    warmth: {value: 0}
+    led: {value: new T.Vector3(...whites[2].slice(1))},
+    accentLight: {value: fixture ?? new T.Vector3(0,-1,0)}
   }
   const material = new T.ShaderMaterial({
     uniforms, side: T.DoubleSide, vertexShader, fragmentShader, toneMapped: false
@@ -122,7 +141,7 @@ export function makeLighting(room, shadows) {
   let released = false
   return {
     material,
-    update({hour, light, curtain, temp, mode}, seconds) {
+    update({hour, light, curtain, kelvin, mode}, seconds) {
       const daylight = range(5, 7, hour) * range(19.65, 17.62, hour)
       const sunset = Math.max(range(14, 17.65, hour), range(9, 6.2, hour)) * daylight
       const azimuth = hour < 12 ? .95 - (hour - 6) * .11 : -.51 - (hour - 12) * .116
@@ -132,7 +151,7 @@ export function makeLighting(room, shadows) {
       uniforms.dusk.value = sunset
       uniforms.lamp.value = clamp(light / 100)
       uniforms.draw.value = clamp(curtain / 100)
-      uniforms.warmth.value = clamp((temp - 16) / 14)
+      whitePoint(uniforms.led.value,kelvin)
       uniforms.clock.value = seconds
       uniforms.movie.value = +(mode === 'movie')
     },
@@ -182,15 +201,15 @@ const fragmentShader = /* glsl */ `
 uniform sampler2D grain, city, ao;
 uniform vec2 size;
 uniform vec4 opening;
-uniform vec3 sun;
-uniform float day, dusk, lamp, draw, clock, movie, warmth;
+uniform vec3 sun, led, accentLight;
+uniform float day, dusk, lamp, draw, clock, movie;
 varying vec3 p, n, eye, dye;
 varying vec2 st;
 varying float kind;
 
 float sat(float a){ return clamp(a,0.0,1.0); }
 float sq(float a){return a*a;}
-const vec3 honey = vec3(1.0,0.53,0.23);
+
 
 vec3 scenery(vec3 dir) {
   float a = atan(dir.x, -dir.z) / 6.283185 + 0.5;
@@ -198,8 +217,11 @@ vec3 scenery(vec3 dir) {
   float d = max(0.0, dot(dir,sun));
   vec3 horizon = mix(vec3(1.24,1.28,1.35), vec3(1.56,0.63,0.34), dusk);
   vec3 sky = mix(vec3(0.26,0.57,0.95), vec3(0.21,0.16,0.42), dusk);
-  float cloud = texture2D(grain,vec2(a*1.9,dir.y*0.53)).b;
+  vec2 airUV = vec2(a*4.0,dir.y*3.4);
+  float cloud = texture2D(grain,airUV).a*.67 + .33*texture2D(grain,airUV*2.4).a;
+  float mist = smoothstep(.56,.84,cloud)*smoothstep(.02,.31,dir.y);
   sky = mix(sky,horizon,band + 0.12*cloud*cloud);
+  sky = mix(sky,vec3(1.36,1.16,1.04),mist*.46);
   sky += vec3(0.54,0.13,0.03)*dusk*pow(d,14.0);
   vec3 night = mix(vec3(0.008,0.015,0.052), vec3(0.095,0.17,0.29), band);
   vec3 town = mix(night,sky,day);
@@ -259,27 +281,50 @@ vec3 shadeRoom() {
   float boundary = min(corner.x,corner.y);
   float height = max(0.0,p.y);
   float ground = texture2D(ao,p.xz/size+0.5).r;
-  float contact = mix(ground,1.0,smoothstep(0.01,0.33,height));
+  float contact = mix(pow(ground,1.2),1.0,smoothstep(0.01,0.44,height));
   float spec = 0.027;
   float gloss = 19.0;
   if(k==9 || k==1) {
     float plank = floor(uv.y*6.3);
     vec2 board = k==9 ? vec2(uv.x+0.47*plank,uv.y) : uv;
-    float wood = texture2D(grain,board*vec2(0.59,1.8)).r;
+    float wood = texture2D(grain,board*vec2(0.48,0.89)).r;
+    float pores = texture2D(grain,board*vec2(.77,3.81)).r;
+    color *= .85+.24*pores;
+    N=normalize(N+vec3(.025*(pores-.58),0.,.104*(wood-.58)));
     color *= 0.71 + 0.48*wood;
     if (k==9) {
       vec2 edge = abs(fract(board*vec2(0.58,6.3))-0.5);
       color *= 0.92 + 0.11*sin(plank*15.3 + 6.9*floor(board.x*.58));
-      color *= 1.0-0.32*max(smoothstep(0.495,0.5,edge.x),smoothstep(0.48,0.5,edge.y));
+      vec2 groove = max(fwidth(board*vec2(.58,6.3)),vec2(.0014,.016));
+      vec2 gap = smoothstep(vec2(.50)-groove,vec2(.50),edge)*vec2(.0014,.016)/groove;
+      color *= 1.0-.42*max(gap.x,gap.y);
       spec = 0.09;
       gloss = 36.0;
     }
-  } else if(k==2 || k==7) {
+  } else if(k==2 || k==7 || k==17 || k==18) {
     float weave = texture2D(grain,uv*0.74).g;
-    color *= 0.57 + weave*0.84;
+    float fibre = texture2D(grain,uv*.294).g;
+    color *= (.77 + weave*.46) * (.74+.52*fibre);
+    float rim = pow(1.0-sat(dot(N,V)),3.0);
+    color += vec3(.12,.095,.076)*rim;
+    if(k==17) {
+      float hem = smoothstep(.008,.011,abs(st.y-.91));
+      color = mix(color,vec3(.75,.62,.4),1.0-hem);
+      color *= .91+.085*sin(st.x*380.0+sin(st.y*106.0));
+    }
+    if(k==18){
+      vec2 motif = abs(fract((st-.5)*4.5)-.5);
+      float stripe = 1.0-smoothstep(.055,.115,abs(motif.x+motif.y-.43));
+      color=mix(color,vec3(.77,.57,.33),stripe*.66);
+    }
     if (k==7) {
       float border = max(abs(st.x-0.5),abs(st.y-0.5));
-      color *= 0.81 + 0.039*cos(117.0*uv.y);
+      vec2 local = st-.5;
+      float arcs=length((local+vec2(.13,-.16))*vec2(.82,1.0));
+      float arc = smoothstep(.29,.3,arcs)-smoothstep(.35,.36,arcs);
+      color *= .875 + .048*cos(117.0*uv.y) - .15*arc;
+      color *= .97 + .045*sin(94.*arcs);
+      color *= .76+.24*smoothstep(.002,.006,abs(border-.445));
       color *= 1.0-0.18*smoothstep(0.46,0.465,border);
     }
     spec = 0.009;
@@ -308,11 +353,17 @@ vec3 shadeRoom() {
   float skyLight = 0.72 + 0.28*N.y;
   vec3 ambience = mix(vec3(0.049,0.063,0.114),vec3(0.36,0.395,0.53),daylight)*skyLight;
   float fill = lamp * (0.46 + 0.11*N.y);
-  vec3 led = mix(vec3(0.74,0.90,1.0),vec3(1.0,0.64,0.33),warmth);
+
   vec3 L = vec3(-p.x,2.54-height,-p.z);
   vec3 H = normalize(normalize(L)+V);
   float bulb = (0.07+0.93*sat(dot(N,normalize(L))))/(0.94+dot(L,L)*0.16);
   vec3 light = ambience + fill*led + lamp*1.5*bulb*led;
+  if(accentLight.y>0.0) {
+    vec3 delta=accentLight-p;
+    float distance2=dot(delta,delta);
+    float angle=sat(dot(N,delta)*inversesqrt(max(.0001,distance2)));
+    light+=led*lamp*(.15+.63*angle)/(.36+distance2*1.7);
+  }
   float sunMask = sunPatch(sun)*day;
   vec3 sunlight = mix(vec3(1.03,0.89,0.73),vec3(1.53,0.64,0.26),dusk);
   float front = sat(dot(N,sun));
@@ -323,6 +374,15 @@ vec3 shadeRoom() {
     float mirrored = sunPatch(reflect(-V,N));
     light += mirrored * ((1.0-abs(V.y))*0.33*day+0.055) * mix(vec3(0.35,0.52,0.80),sunlight,day);
   }
+  // Soft footprints cast away from the window; no additional render pass.
+  if(height<.08){
+    float trace=0.0;
+    for(int i=1;i<=5;i++){
+      vec2 pos=(p.xz+sun.xz*float(i)*.22)/size+.5;
+      trace+=1.0-texture2D(ao,clamp(pos,.01,.99)).r;
+    }
+    contact*=1.0-.164*trace*daylight;
+  }
   float shine = pow(sat(dot(N,normalize(sun+V))),gloss);
   vec3 highlights = sunlight*(0.18*daylight+sunMask)*shine*spec
     + led*lamp*spec*pow(sat(dot(N,H)),gloss);
@@ -330,14 +390,35 @@ vec3 shadeRoom() {
   if (k==6) {
     float pleat = 0.62+0.35*sin(st.x*63.0+1.34+0.1*clock*st.y);
     light = (light*0.52 + vec3(1.15,1.04,0.90)*day*(0.42+0.42*draw))*pleat;
-  } else if(k==8) light += daylight*0.22;
-  else if(k==4) light += vec3(2.85,1.36,0.51)*lamp*0.81;
+    float fibre=texture2D(grain,uv*.36).g;
+    color*=.87+.24*fibre;
+    light+=led*lamp*.38*exp(-4.8*abs(2.78-height));
+  } else if(k==8) {
+    float rib=1.0-smoothstep(.0,.032,abs(st.x-.5));
+    color*=.83+.18*st.y+.28*rib;
+    light+=daylight*.28;
+  } else if(k==4){
+    float edge=sat(dot(N,V));
+    vec3 diffuser=mix(color,vec3(.975),.55);
+    return diffuser*(light*.29+led*lamp*(1.12+.57*edge));
+  }
+  if(k==11) {
+    // Pool the ceiling spots on the wall beneath the actual track spacing.
+    float along=abs(N.x)>.8 ? p.z : p.x;
+    float span=abs(N.x)>.8 ? size.y : size.x;
+    float count=clamp(floor(span/1.55),1.0,8.0);
+    float pitch=(span-.7)/count;
+    float dx=along-clamp(floor(along/pitch+.5*count),0.0,count-1.0)*pitch+(count-1.0)*pitch*.5;
+    float drop=2.88-height;
+    float pool=exp(-sq(dx/(.19+.42*drop)))*smoothstep(.04,.57,drop)*(1.0-smoothstep(.6,2.17,drop));
+    light += lamp*led*(.55*exp(-6.2*abs(2.81-height))+.375*pool);
+  }
   if(k==12) {
-    light += lamp * honey * (1.0-smoothstep(0.05,0.57,boundary)) * 0.62;
+    light += lamp * led * (1.0-smoothstep(0.01,0.46,boundary)) * 1.27;
   }
   vec3 glow = color*light*contact + highlights;
   // Soft shoulder keeps highlights on upholstery below the glint of fixtures.
-  if(k!=4) glow = min(glow,vec3(0.64)) + 0.34*(1.0-exp(-max(glow-0.64,vec3(0.0))*2.6));
+  glow = min(glow,vec3(0.64)) + 0.34*(1.0-exp(-max(glow-0.64,vec3(0.0))*2.6));
   return glow;
 }
 void main() {

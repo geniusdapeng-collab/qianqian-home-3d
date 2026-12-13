@@ -77,7 +77,7 @@ export function world(canvas,{onMove,onWalk,onError}){
       const art=furnish(group,room,home.profile)
       for(const m of originals)if(m.parent!==group){m.geometry.dispose();m.material.dispose()}
       scene.add(group)
-      return {...room,group,art,obstacles:art.obstacles,values:{...home.devices[room.id],hour:home.hour}}
+      return {...room,group,art,obstacles:art.obstacles,values:{kelvin:3300,...home.devices[room.id],hour:home.hour}}
     })
     resize()
     enter((rooms.find(r=>r.type==='living')||rooms[0]).id)
@@ -180,8 +180,8 @@ export function world(canvas,{onMove,onWalk,onError}){
     mode=game.mode
     for(const r of rooms){
       const v=r.values
-      for(const k of ['light','curtain','temp','hour']){
-        const end=k==='hour'?game.hour:game.devices[r.id][k]
+      for(const k of ['light','curtain','temp','hour','kelvin']){
+        const end=k==='hour'?game.hour:(game.devices[r.id][k]??3300)
         if(v[k]===end)continue
         changing=true
         v[k]=reduced||Math.abs(end-v[k])<.04?end:T.MathUtils.damp(v[k],end,k==='curtain'?3:6,dt)
@@ -205,5 +205,14 @@ export function world(canvas,{onMove,onWalk,onError}){
       return {...h,left:(p.x+1)*50,top:(1-p.y)*50,visible:p.z<1&&p.z>0&&Math.abs(p.x)<.88&&p.y<.62&&p.y>-.39}
     })
   }
-  return {setHome,enter,reset,stick,project,refresh(){dirty=true},get room(){return current?.id}}
+  // Replaying an unchanged target animates the render values only. Do not
+  // persist staging values into the household or the exported customer file.
+  function prepareCue(id,fx){
+    const v=rooms.find(r=>r.id===id)?.values
+    if(!v||reduced)return
+    if(Math.abs(v.light-fx.b)<1)v.light=fx.b>40?12:55
+    if(fx.cur!=null&&Math.abs(v.curtain-fx.cur)<1)v.curtain=fx.cur>50?20:80
+    dirty=true
+  }
+  return {setHome,enter,reset,stick,project,prepareCue,refresh(){dirty=true},get room(){return current?.id}}
 }

@@ -8,6 +8,14 @@
 
 在门店，设计师和家人可以一起把这段话变成一个看得见、走得进的家。用客户的户型试一次晚归，再试一次和女儿共读。遇到两件事撞在一起，让千千帮忙找出重叠的时间，把其中一件交给另一位家人。
 
+## 先试一场回家
+
+点底部「回家」，听完开场，跟着镜头从玄关走到客厅。点「场景联动」可以改一句需求、试双层住宅，或进设计师工作台从访谈做到报价。点「旁白」可试听。语音已随页面打包，各端使用同一套录音。
+
+![回家时的分步讲解](docs/images/scene.png)
+
+[门店操作与配音说明](docs/showroom.md) · [核量、报价和跟进](docs/quote.md)
+
 ## 第一次进屋
 
 1. **先走一圈。** 打开网页就是 120 ㎡ 的虚构样板。按住画面拖动环视，点地面朝目标走。电脑可用 W A S D，触屏可拖摇杆。点右上角小地图切换房间、重置视角或进入沉浸观看。
@@ -52,7 +60,10 @@ node build.mjs
 node --test tests/*.test.mjs
 node tests/plan.browser.mjs
 node tests/browser.mjs
+node tests/speech.browser.mjs
+node tests/show.browser.mjs
+node tests/quote-browser.mjs
 node tests/resident.mjs
 ```
 
-最后一项需等待一次真实的分钟提醒。站点发布使用 [GitHub Pages](https://docs.github.com/en/rest/pages/pages) 的 main 分支 /docs 目录。发布后可为浏览器测试设置环境变量 `SITE` 指向线上体验网址，使用虚构数据再次运行。旧版独立维护，本项目不读取旧版的客户文件，也不替代其报价功能。
+最后一项需等待一次真实的分钟提醒。站点发布使用 [GitHub Pages](https://docs.github.com/en/rest/pages/pages) 的 main 分支 /docs 目录。发布后可为浏览器测试设置环境变量 `SITE` 指向线上体验网址，使用虚构数据再次运行。旧版独立维护，本项目不读取旧版的客户文件，两边的报价与项目各自保存。

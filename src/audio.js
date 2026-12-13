@@ -3,7 +3,7 @@ const notes={home:[62,69,76,73,69,64,66,69],morning:[67,71,74,79,78,74,71,69],
   read:[60,67,74,76,71,67],movie:[45,52,57,60,59,52],dinner:[65,69,72,76,74,69,67,72],
   sleep:[55,62,67,69,67,62],away:[]}
 export function soundscape(){
-  let ctx,master,pan,room,playing=false,interval,i=0,mode='home'
+  let ducked=false,ctx,master,pan,room,playing=false,interval,i=0,mode='home'
   function tone(midi,when,duration,volume){
     for(const [ratio,gain] of [[1,volume],[2,volume*.13],[3,volume*.035]]){
       const wave=ctx.createOscillator(),env=ctx.createGain()
@@ -46,13 +46,16 @@ export function soundscape(){
     }
     if(on)await ctx.resume()
     playing=on
-    if(ctx)master.gain.setTargetAtTime(on?.58:0,ctx.currentTime,.08)
+    if(ctx)master.gain.setTargetAtTime(on?(ducked?.18:.58):0,ctx.currentTime,.08)
     scene(mode)
   }
   document.addEventListener('visibilitychange',()=>{
-    if(playing)master.gain.setTargetAtTime(document.hidden?0:.58,ctx.currentTime,.08)
+    if(playing)master.gain.setTargetAtTime(document.hidden?0:ducked?.18:.58,ctx.currentTime,.08)
   })
-  return {scene,toggle,get playing(){return playing},move(angle,dist){
+  return {scene,toggle,duck(value){
+    ducked=value
+    if(playing&&ctx)master.gain.setTargetAtTime(ducked?.18:.58,ctx.currentTime,.08)
+  },get playing(){return playing},move(angle,dist){
     if(!playing)return
     pan.pan.setTargetAtTime(.55*Math.sin(angle),ctx.currentTime,.16)
     room.frequency.setTargetAtTime(8000/(1+dist),ctx.currentTime,.3)

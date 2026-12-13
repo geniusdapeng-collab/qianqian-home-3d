@@ -10,7 +10,7 @@ const projectKey=id=>base+'home.'+id
 const safeRooms=rooms=>rooms.map(({id,name,type,x,z,w,d})=>({id,name,type,x,z,w,d}))
 const stamp=()=>crypto.randomUUID()
 export function make(profile=demo,rooms=generate(profile),source='generated'){
-  const home={id:stamp(),profile:{...profile},rooms:prepare(rooms),source,family:createFamily(profile,Date.now(),{source,rooms})}
+  const home={id:stamp(),demo:profile===demo,profile:{...profile},rooms:prepare(rooms),source,family:createFamily(profile,Date.now(),{source,rooms})}
   simulate(home,'home')
   return home
 }
@@ -29,7 +29,7 @@ export function load(id){
   if(shared){
     const data=JSON.parse(document.getElementById('handover').textContent)
     const home=make(data.profile,data.rooms,data.source)
-    Object.assign(home,{mode:data.mode,devices:data.devices,hour:data.hour})
+    Object.assign(home,{edition:data.edition,customScenes:data.customScenes||[],mode:data.mode,devices:data.devices,hour:data.hour})
     return home
   }
   id??=sessionStorage.getItem(base+'active')
@@ -60,20 +60,21 @@ export function save(home){
 }
 export function remove(id){localStorage.removeItem(projectKey(id))}
 
-export function customer(home){
+export function customer(home,edition){
   const flags=preferences(home.profile)
   const profile={name:'家人们',members:flags.child?'亲子家庭':'家人',needs:[
     flags.late?'晚归':'',flags.quiet?'静音':'',flags.green?'节能':'',flags.elder?'起夜':'',flags.temp+'度'
   ].filter(Boolean).join('，'),style:home.profile.style,area:home.profile.area,bedrooms:home.profile.bedrooms}
   const {source,mode,devices,hour}=home
-  const data={profile,source,mode,devices,hour,rooms:safeRooms(home.rooms)}
+  const data={profile,source,mode,devices,hour,edition,rooms:safeRooms(home.rooms),customScenes:home.customScenes||[]}
+  const voices=JSON.parse(document.getElementById('voices')?.textContent||'{}')
   const original=document.getElementById('app-script').textContent
   const head=document.querySelector('style').textContent
   const license=document.getElementById('third-party').textContent
   const page='<!doctype html><html lang="zh-Hans"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>我的未来家</title><style>'+head+'</style></head><body>'+
     '<canvas id="view" aria-label="3D 住宅"></canvas><div id="shade"></div><main id="hud"></main><div id="start">正在布置你的家…</div><dialog id="drawer"><div id="sheet"></div></dialog><div id="notice" role="status" hidden></div>'+
     '<script type="application/json" id="handover">'+JSON.stringify(data).replaceAll('<','\\u003c')+'</script>'+
-    '<script type="text/plain" id="third-party">'+license+'</script><script id="app-script">'+original+'</script></body></html>'
+    '<script type="application/json" id="voices">'+JSON.stringify(voices).replaceAll('<','\\u003c')+'</script><script type="text/plain" id="third-party">'+license+'</script><script id="app-script">'+original+'</script></body></html>'
   const link=document.createElement('a')
   link.download='我的未来家-3D.html'
   link.href=URL.createObjectURL(new Blob([page],{type:'text/html;charset=utf-8'}))
